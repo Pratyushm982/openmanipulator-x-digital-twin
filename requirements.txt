@@ -1,0 +1,6 @@
+mujoco==3.17.0
+numpy==2.5.4
+pygame-ce==2.5.8
+dynamixel-sdk==4.1.0
+pytest==9.2.0
+pillow==13.0.0

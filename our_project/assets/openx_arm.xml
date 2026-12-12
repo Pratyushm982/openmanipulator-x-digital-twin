@@ -1,0 +1,122 @@
+<!--
+  OpenManipulator-X arm (single instance), built for this project.
+
+  Kinematics, link inertias and meshes come from ROBOTIS' official
+  open_manipulator_x.urdf (via the open-source openmanipulator-mujoco-sim model). Changes:
+    * Meshes are visual only (no collision): their convex hulls overlapped at
+      rest (base hull penetrated link2 by 21 mm), which is what pushed the base
+      around and forced contacts to be disabled in the old app.
+    * Simple box collision shapes per link and per finger. Robot geoms use
+      contype=2 / conaffinity=1, so the arm never collides with itself but does
+      collide with the table, floor and objects (contype=1). In multi-arm
+      scenes SimWorld gives each arm its own bit so arms also collide with
+      each other.
+    * Flat rubber-like finger pads on the inner finger faces for grasping.
+    * Fingers coupled by an equality constraint (one logical gripper, like the
+      real single-motor rack gripper); a single force-limited actuator.
+    * Actuator torque limits = XM430-W350 stall torque (4.1 Nm @12 V). The
+      project currently assumes 5x XM430-W350 (see config/openx_arm.json).
+    * Rotor armature added so position servos behave like geared DYNAMIXELs.
+  Meant to be placed into a scene with <attach model=... prefix="a1/">.
+-->
+<mujoco model="openx_arm">
+  <compiler angle="radian" meshdir="meshes" autolimits="true"/>
+
+  <default>
+    <default class="openx">
+      <joint damping="0.1" armature="0.005" frictionloss="0.005"/>
+      <position kp="200" kv="3" forcerange="-4.1 4.1"/>
+      <default class="visual">
+        <geom type="mesh" contype="0" conaffinity="0" group="1" material="arm_shell"/>
+      </default>
+      <default class="collision">
+        <geom type="box" contype="2" conaffinity="1" group="3" rgba="0.9 0.3 0.3 0.25"/>
+      </default>
+      <default class="pad">
+        <geom type="box" contype="2" conaffinity="1" group="1" condim="4"
+              friction="1.2 0.02 0.0001" solref="0.004 1" solimp="0.95 0.99 0.001"
+              material="grip_pad"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <material name="arm_shell" rgba="0.80 0.81 0.83 1" specular="0.35" shininess="0.4"/>
+    <material name="arm_dark" rgba="0.16 0.17 0.19 1" specular="0.3" shininess="0.3"/>
+    <material name="grip_pad" rgba="0.85 0.16 0.16 1" specular="0.1"/>
+    <mesh name="link1" file="link1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link2" file="link2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link3" file="link3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link4" file="link4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="link5" file="link5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="gripper_left_palm" file="gripper_left_palm.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="gripper_right_palm" file="gripper_right_palm.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <worldbody>
+    <body name="base" childclass="openx">
+      <geom class="visual" mesh="link1" material="arm_dark"/>
+      <body name="link2" pos="0.012 0 0">
+        <inertial pos="-0.000301849 0.000540437 0.0474335" quat="0.999915 0.000960074 0.0122201 -0.00449872"
+                  mass="0.0984068" diaginertia="3.4553e-05 3.26892e-05 1.88409e-05"/>
+        <joint name="joint1" axis="0 0 1" range="-3.14159 3.14159"/>
+        <geom class="visual" mesh="link2" pos="0 0 0.019"/>
+        <body name="link3" pos="0 0 0.0595">
+          <inertial pos="0.0103084 0.000377434 0.101702" quat="0.71133 0.0466763 0.0513691 0.699423"
+                    mass="0.138509" diaginertia="0.000342915 0.000335932 5.49578e-05"/>
+          <joint name="joint2" axis="0 1 0" range="-1.5 1.5"/>
+          <geom class="visual" mesh="link3"/>
+          <geom class="collision" name="link3_col" pos="0.0137 0 0.0658" size="0.0337 0.026 0.0857"/>
+          <body name="link4" pos="0.024 0 0.128">
+            <inertial pos="0.0909096 0.000389298 0.000224133" quat="-0.00162881 0.706672 0.0026348 0.707535"
+                      mass="0.132746" diaginertia="0.000251551 0.000242311 3.06462e-05"/>
+            <joint name="joint3" axis="0 1 0" range="-1.5 1.4"/>
+            <geom class="visual" mesh="link4"/>
+            <geom class="collision" name="link4_col" pos="0.0637 0 0" size="0.0837 0.0263 0.0235"/>
+            <body name="link5" pos="0.124 0 0">
+              <inertial pos="0.0442068 3.684e-07 0.00891422" quat="0.479052 0.479052 -0.520105 0.520105"
+                        mass="0.143276" diaginertia="9.3211e-05 8.07871e-05 7.59805e-05"/>
+              <joint name="joint4" axis="0 1 0" range="-1.7 1.97"/>
+              <geom class="visual" mesh="link5"/>
+              <geom class="collision" name="link5_col" pos="0.024 0 0.0084" size="0.044 0.045 0.031"/>
+              <!-- Tool centre point: centre of the finger pads (IK target). -->
+              <site name="ee" pos="0.126 0 0" size="0.004" rgba="0.95 0.25 0.25 0.8" group="4"/>
+              <body name="finger_l" pos="0.0817 0.021 0">
+                <inertial pos="0.03 0.004 0" mass="0.02" diaginertia="4e-06 4e-06 2e-06"/>
+                <joint name="finger_l" type="slide" axis="0 1 0" range="-0.011 0.02" damping="0.5" armature="0.01"/>
+                <geom class="visual" mesh="gripper_left_palm" material="arm_dark"/>
+                <geom class="pad" name="pad_l" pos="0.045 0.006 0" size="0.016 0.0035 0.011"/>
+                <!-- Finger body (outside the pad): lets the two arms' grippers touch
+                     instead of passing through each other. Never reaches the inner
+                     gripping face, so grasping is unchanged. -->
+                <geom class="collision" name="finger_l_col" pos="0.030 0.0185 0" size="0.030 0.009 0.02"/>
+              </body>
+              <body name="finger_r" pos="0.0817 -0.021 0">
+                <inertial pos="0.03 -0.004 0" mass="0.02" diaginertia="4e-06 4e-06 2e-06"/>
+                <joint name="finger_r" type="slide" axis="0 -1 0" range="-0.011 0.02" damping="0.5" armature="0.01"/>
+                <geom class="visual" mesh="gripper_right_palm" material="arm_dark"/>
+                <geom class="pad" name="pad_r" pos="0.045 -0.006 0" size="0.016 0.0035 0.011"/>
+                <geom class="collision" name="finger_r_col" pos="0.030 -0.0185 0" size="0.030 0.009 0.02"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <equality>
+    <!-- One motor drives both fingers symmetrically (rack gripper). -->
+    <joint name="finger_couple" joint1="finger_r" joint2="finger_l" polycoef="0 1 0 0 0" solref="0.004 1"/>
+  </equality>
+
+  <actuator>
+    <position name="act_joint1" class="openx" joint="joint1" ctrlrange="-3.14159 3.14159"/>
+    <position name="act_joint2" class="openx" joint="joint2" ctrlrange="-1.5 1.5"/>
+    <position name="act_joint3" class="openx" joint="joint3" ctrlrange="-1.5 1.4"/>
+    <position name="act_joint4" class="openx" joint="joint4" ctrlrange="-1.7 1.97"/>
+    <!-- Grip force limited to ~6 N, the sim analogue of current-limited gripping. -->
+    <position name="act_gripper" class="openx" joint="finger_l" kp="2000" kv="15"
+              forcerange="-6 6" ctrlrange="-0.011 0.02"/>
+  </actuator>
+</mujoco>
